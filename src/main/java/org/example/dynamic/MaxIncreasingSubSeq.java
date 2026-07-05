@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 public class MaxIncreasingSubSeq {
     /**
-     * 300. Longest Increasing Subsequence
+     * LeetCode 300 asks for the length of the longest strictly increasing subsequence.
      * Medium
      * <p>
      * Given an integer array nums, return the length of the longest strictly increasing subsequence.
@@ -16,12 +16,12 @@ public class MaxIncreasingSubSeq {
      * Input: nums = [10,9,2,5,3,7,101,18]
      * Output: 4
      * Explanation: The longest increasing subsequence is [2,3,7,101], therefore the length is 4.
+     *
      * Example 2:
-     * <p>
      * Input: nums = [0,1,0,3,2,3]
      * Output: 4
+     *
      * Example 3:
-     * <p>
      * Input: nums = [7,7,7,7,7,7,7]
      * Output: 1
      * <p>
@@ -30,7 +30,8 @@ public class MaxIncreasingSubSeq {
      * <p>
      * The Core Idea (DP approach)
      * Define dp[i] = length of the longest increasing subsequence ending at index i.
-     * The key insight: for every element nums[i], look back at all previous elements nums[j] where j < i. If nums[j] < nums[i], then we can extend that subsequence by appending nums[i] to it.
+     * The key insight: for every element nums[i], look back at all previous elements nums[j] where j < i.
+     * If nums[j] < nums[i], then we can extend that subsequence by appending nums[i] to it.
      * So: dp[i] = max(dp[j] + 1) for all j < i where nums[j] < nums[i]
      * Every element is at minimum a subsequence of length 1 by itself, so dp[i] starts at 1.
      * <p>
@@ -65,31 +66,8 @@ public class MaxIncreasingSubSeq {
 
     }
 
-    static int calculateSubSeq(int[] nums) {
-        int result = 1;
-        int[] dp = new int[nums.length];
-        Arrays.fill(dp, 1);
-        int maxsofar = 1;
-        for (int i = 1; i < nums.length; i++) {
-            maxsofar = 1;
-            boolean found = false;
-            for (int j = 0; j <= i; j++) {
-                if (nums[j] < nums[i]) {
-                    if (dp[j] > maxsofar) {
-                        maxsofar = dp[j] ;
-                    }
-                    found = true;
-                }
-                if(found) {
-                    dp[i]  = maxsofar +1;
-                }
-            }
-            result = Math.max(result, dp[i]); // track max as we go
-        }
-        return result;
-    }
 
-    public static int lengthOfLIS(int[] nums) {
+    public static int calculateSubSeq(int[] nums) {
         int n = nums.length;
         int[] dp = new int[n];
         Arrays.fill(dp, 1);

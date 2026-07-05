@@ -26,8 +26,16 @@ public class ConstructBinaryTree {
 
     /*
     Neither array alone is enough to uniquely reconstruct a tree.
-    Preorder [3, 9, 20, 15, 7] tells us the root is always the first element. But it can't tell us how many nodes go left vs right.
-    Inorder [9, 3, 15, 20, 7] tells us the left/right split — everything left of the root in inorder is the left subtree, everything right is the right subtree. But it can't tell us which node is the root.
+    Tree:
+         *         1
+         *        / \
+         *       2   3
+         *      / \   \
+         *     4   5   6
+
+
+    Preorder (Root → Left → Right)= [1,2,4,5,3,6] tells us the root is always the first element. But it can't tell us how many nodes go left vs right.
+    Inorder Left → Root → Right. = [4,2,5,1,3, 6] tells us the left/right split — everything left of the root in inorder is the left subtree, everything right is the right subtree. But it can't tell us which node is the root.
     Together they uniquely identify the tree:
 
     Preorder → WHO is the root
@@ -44,6 +52,27 @@ public class ConstructBinaryTree {
     2. Find it in inorder → split left/right. Note down number of nodes in the left
     3. use left/right from step 2 to split preorder. Use subtree size to split preorder
     4. Recurse
+
+ Now you have two smaller subproblems — apply the same logic recursively.
+Preorder: [1, | 2,4,5 | 3,6]
+Inorder:  [4,2,5 | 1 | 3,6]
+             left      right
+Left subtree:
+Preorder: [2, 4, 5]   → root is 2
+Inorder:  [4, 2, 5]   → 4 is left of 2,  5 is right of 2
+                         left has 1 node, right has 1 node
+
+Preorder slice: left=[4], right=[5]
+
+So: root=2, left=4, right=5  ✓
+Right subtree:
+Preorder: [3, 6]      → root is 3
+Inorder:  [3, 6]      → nothing left of 3,  6 is right of 3
+                         left has 0 nodes, right has 1 node
+
+Preorder slice: left=[], right=[6]
+
+So: root=3, left=null, right=6  ✓
 
     Here it is in plain English:
 
@@ -89,6 +118,17 @@ Everything after that belongs to the right subtree.
     //
     // We pass index ranges instead of creating new sub-arrays
     // → avoids extra memory allocation, keeps it O(n) space overall.
+    /*
+
+    Tree:
+         *         1
+         *        / \
+         *       2   3
+         *      / \   \
+         *     4   5   6
+
+Preorder: 1,2,4,5,3,6
+     */
 
     TreeNode build(int[] preorder, int preStart, int preEnd,
                int[] inorder, int inStart, int inEnd) {

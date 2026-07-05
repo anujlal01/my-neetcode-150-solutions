@@ -3,7 +3,11 @@ package org.example.backtracking;
 import java.util.*;
 
 public class combinationSumWithReuse {
-
+/*
+LeetCode #39 — Combination Sum.Problem StatementGiven an array of distinct integers candidates
+and a targetvinteger target, return all unique combinations where the chosen numbers sum to target.
+The same number may be chosen unlimited times (that's the "WithReuse" in your class name).
+ */
     public static void main(String[] args) {
         int num[] = {2, 5, 9, 6, 4, 1};
         int sum = 7;
@@ -44,9 +48,9 @@ public class combinationSumWithReuse {
         int[] nums = {2, 5, 9, 6, 4, 1};
         int target = 7;
         int index =0;
-        //combinationSum(nums, target, index, new ArrayList<>(), result);
+        combinationSum(nums, target, index, new ArrayList<>(), result);
 
-        index = 0;
+      /*  index = 0;
         result = new ArrayList<>();
         //combinationSumNoReuse(nums, target, index, new ArrayList<>(), result);
 
@@ -54,7 +58,7 @@ public class combinationSumWithReuse {
         index =0;
         result = new ArrayList<>();
         combinationSumNoReuSorted(numsSorted, target, index, new ArrayList<>(), result);
-
+*/
         for (List<Integer> comb : result) {
             System.out.println(comb);
         }
@@ -77,7 +81,8 @@ public class combinationSumWithReuse {
      Rb. ecursion stack
      Max depth = target / min(candidates) → O(T)
      */
-    static void combinationSum(int[] nums, int target, int index, List<Integer> path, List<List<Integer>> result) {
+    static void combinationSum(int[] nums, int target, int index,
+                               List<Integer> path, List<List<Integer>> result) {
 
          if(target ==0 ) {
              result.add(new ArrayList(path));

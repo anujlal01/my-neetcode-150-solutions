@@ -9,7 +9,7 @@ public class TwoSum {
     For every number you see, calculate the complement — what number is needed to reach the target.
     Check if that complement already exists as a key in the map.
     If yes, you found the pair — return the current index and the value s
-    tored in the map (which is the complement's index).
+    stored in the map (which is the complement's index).
     If no, store the current number as the key and its index as
     the value in the map, then move on.
 

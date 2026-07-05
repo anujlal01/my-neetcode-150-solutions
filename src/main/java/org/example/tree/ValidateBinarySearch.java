@@ -23,7 +23,7 @@ Visual Intuition
 Each node inherits constraints from all ancestors.
 
 checking for left and right itself is not correct. see this example
-   5
+        5
        / \
       1   6
          / \

@@ -1,0 +1,21 @@
+component
+DataCollector: pull/Push
+    /**
+         * Accepts a push of telemetry from an in-app agent or sidecar.
+         * Validates the payload, enforces tenant rate limits, and hands off to the ingestion pipeline.
+         */
+        void receive(String appId, List<TelemetryDataPoint> dataPoints);
+
+DataIngestion:Stream raw telemetry into processing layer:
+    void publish(TelemetryDataPoint dataPoint);
+    void publishBatch(List<TelemetryDataPoint> dataPoints);
+
+Metric Evaluation:  EngineCall from raw data to metrics which is observed
+Policy Engine: Rules that gate which actions can trigger
+Action Executor:  Carry out remediation (shutdown, isolate, scale, Notification)
+Audit & Audit Store:  log metrics and action
+Notification Service: Alerts to humans (PagerDuty, Slack, email)
+Aggregation and Visualization portal
+Config & Registry:  Which apps to monitor, at what cadence, with what thresholds
+
+

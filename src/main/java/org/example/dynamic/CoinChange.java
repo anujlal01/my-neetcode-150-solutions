@@ -5,9 +5,11 @@ import java.util.Arrays;
 public class CoinChange {
 
     /*
-    You are given an integer array coins representing coins of different denominations and an integer amount representing a total amount of money.
+    You are given an integer array coins representing coins of different denominations and an
+    integer amount representing a total amount of money.
 
-Return the fewest number of coins that you need to make up that amount. If that amount of money cannot be made up by any combination of the coins, return -1.
+Return the fewest number of coins that you need to make up that amount.
+If that amount of money cannot be made up by any combination of the coins, return -1.
 
 You may assume that you have an infinite number of each kind of coin.
 
@@ -51,15 +53,15 @@ Output: 0
     dp[2] = 1
 
     Amount = 3
-    Coin 1: dp[2] = 1 → 1 + 1 = 2
+    Coin 1: dp[3-1]+1 = dp[2] +1 = 1 → 1 + 1 = 2
     Coin 2: dp[1] = 1 → 1 + 1 = 2 (same)
     Coin 5: ❌ skip
     dp[3] = 2
 
 
     Amount = 4
-    Coin 1: dp[3] = dp[3-1] +1 = dp[2] +1 =  2 + 1 = 3
-    Coin 2: dp[2] = dp[2-2] +1 = dp[0] + 1= 1 + 1 = 2 ⭐ better!
+    Coin 1: dp[4-1]+1 = d[3]+1 = 2+1= 3
+    Coin 2: dp[4-2]+1 = dp[2] +1 = 1+1 = 2 ⭐ better!
     Coin 5: ❌ skip
     Best = 2 → dp[4] = 2
 

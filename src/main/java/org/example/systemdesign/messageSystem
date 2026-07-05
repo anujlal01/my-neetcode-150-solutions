@@ -1,0 +1,87 @@
+
+Model (data classes)
+class Message: UUID messageId,topicName,schemaVersion,publish_timestamp,deliveryCount
+                byte[] payload, Map<String, String> headers,
+Topic — getPartitions(), getMetadata(); immutable after creation
+QueueManager — createTopic(), assignPartitions(), rebalance(), electLeader()
+Broker — a group of broker nodes and each node is primary for some partition and back fo rother partition. write only goes to broker who si primary
+        receive(), replicate(), flush(); leader-only writes
+Publisher — publish(), publishBatch(), close(); blocks until ISR quorum Ack
+Consumer — poll(), commit(), nack(), seek(); at-least-once contract documented inline
+ConsumerGroup — join(), leave(); owns generationId for stale-commit detection
+Partition — append(msg): long, read(offset, maxBytes): List; append-only log
+OffsetStore — getOffset(), commit(), markPending(), sendToDlq(); durable progress store
+RetryPolicy interface + ExponentialBackoffRetryPolicy concrete class
+TopicConfig — value object passed to createTopic()
+6 typed exceptions:
+   PublishException, NotLeaderException, OffsetOutOfRangeException, StaleCommitException, NoIsrReplicaException, TopicAlreadyExistsException/NotFound/GroupNotFound
+
+flows
+
+##Publish Path
+Publisher creates a Message with a unique messageId (idempotency key), topicName, partitionKey, and payload
+Publisher calls broker.receive(message) on the leader broker for that topic
+Broker validates the checksum and checks its dedup cache — if messageId already seen, returns Ack(DUP) immediately
+Broker appends the message to the partition's append-only log and assigns it a monotonically increasing offset
+Broker calls replicate(message, isrBrokers) — fans the message out to all ISR followers in parallel
+Each ISR follower writes to its local log and sends back acknowledgement
+Once quorum of ISR replicas confirm, leader returns Ack(OK, partitionId, offset) to Publisher
+If Broker returns Ack(ERR), Publisher retries using RetryPolicy.shouldRetry() and backoffMs() until max retries exhausted,
+then throws PublishException
+
+Consume Path
+QueueManager assigns partitions to each Consumer in the group — each partition owned by exactly one Consumer
+Consumer calls poll(timeoutMs) — internally calls partition.read(lastCommittedOffset + 1, fetchMaxBytes)
+Before dispatching, OffsetStore.markPending(messageId) is called to track the message as in-flight
+Consumer receives the batch and processes each message one by one (writes to DB, calls downstream, etc.)
+On success, Consumer calls commit(offset) — OffsetStore persists the offset and removes the message from pendingAcks
+Next poll() automatically starts from lastCommittedOffset + 1
+
+Failure & Retry Path
+If processing fails, Consumer calls nack(messageId) — OffsetStore increments deliveryCount on the message
+If deliveryCount <= maxRetries, message is re-queued and redelivered on the next poll()
+If deliveryCount > maxRetries, OffsetStore.sendToDlq(message) routes it to the dead-letter topic and advances the offset past it so the partition is unblocked
+If Consumer crashes before calling commit(), QueueManager detects the missed heartbeat, triggers rebalance(), and reassigns the partition to a surviving Consumer — who re-polls from the last committed offset, receiving the same message again (at-least-once, possible duplicate)
+Consumer must be idempotent — deduplicate on messageId to handle the crash-before-commit duplicate scenario
+
+
+Rebalance Path
+Any Consumer joining or leaving triggers QueueManager.rebalance(group) — group transitions to PREPARING_REBALANCE
+All members stop fetching and revoke their current partition assignments
+generationId is incremented — any in-flight commit() carrying the old generationId is rejected with StaleCommitException
+QueueManager runs the sticky assignor to minimise partition movement and pushes new assignments to each Consumer
+Group transitions back to STABLE — Consumers resume polling from their last committed offsets
+
+
+
+kaka stores the msg in appendonlyy log file on disk
+an dpublisher/cobsumer functionality is equivalent of
+java.util.concurrent.LinkedBlockingQueue — s a thread-safe, optionally-bounded FIFO queue
+designed for producer-consumer handoff between threads.
+producer wait if queue is full
+consumer wait till it get message or timeout
+// take() — consumer side
+lock.lock();
+try {
+    while (count == 0)
+        notEmpty.await();       // parks thread until producer signals
+    // dequeue from head
+    notFull.signal();           // wake any blocked producer
+} finally {
+    lock.unlock();
+}
+
+// put() — producer side
+lock.lock();
+try {
+    while (count == capacity)
+        notFull.await();        // parks thread until consumer signals
+    // enqueue at tail
+    notEmpty.signal();          // wake any blocked consumer
+} finally {
+    lock.unlock();
+}
+
+
+
+

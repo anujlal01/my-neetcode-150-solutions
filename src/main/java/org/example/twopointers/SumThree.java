@@ -35,6 +35,14 @@ public class SumThree {
             // Skip duplicate i
             if (i > 0 && nums[i] == nums[i - 1]) continue;
 
+            /* reason why we go left = i+1 and not previous values in array */
+            /*
+            When i = 0, the two-pointer (left, right) scanned every possible pair in the rest of the array.
+            That includes the pair (index 1, index 5), (index 1, index 4), (index 1, index 3) — every combination involving
+            index 1 was already tried.
+            So when i = 1, the triplet (index 1, index 0, index X) — you're asking about — was already found as
+            (index 0, index 1, index X) in the previous iteration. Same three numbers, just picked in a different order.
+             */
             int left = i + 1;
             int right = nums.length - 1;
 

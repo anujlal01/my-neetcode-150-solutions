@@ -10,7 +10,24 @@ public class WaterStorage {
 For each index i:
 water[i] = min(maxLeft[i], maxRight[i]) - height[i]
 
-Given n non-negative integers representing an elevation map where the width of each bar is 1, compute how much water it can trap after raining.
+
+reason we increment shorter max side
+Tiny concrete trace
+height = [0, 1, 0, 2, ... , 3]
+          L                   R
+leftMax=0, rightMax=3
+height[L]=0 <= height[R]=3 → process left.
+
+leftMax = max(0,0) = 0
+water += 0 - 0 = 0
+left++ → now L points at index 1
+
+
+
+
+
+Given n non-negative integers representing an elevation map where the width of each bar is 1,
+compute how much water it can trap after raining.
 
 Algorithm
 

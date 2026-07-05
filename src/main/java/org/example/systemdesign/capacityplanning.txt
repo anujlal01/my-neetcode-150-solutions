@@ -1,0 +1,391 @@
+1. Resource Quotas — credits, slot-seconds, quota ledger, token leasing
+2. Priority Classes — Interactive/Batch/Background, tenant declaration vs system inference, priority quotas
+Fairness — priority aging (cross-priority) + WFQ (cross-tenant), min slot guarantee
+Burst Handling — token bucket mechanics, burst ceiling, rewarding well-behaved tenants
+Observability — metrics categories, async non-blocking collection, tiered storage, alerting
+
+0. capacity planning:Resource Quotas — credits, slot-seconds, quota ledger, token leasing
+1.  Scheduling Algorithm —
+        compared WFQ, MLFQ,
+        Credit-Based Scheduling
+        credit gate → priority order → WFQ tiebreak)
+        WFQ explained in detail with virtual clock example
+        Credit-Based Scheduling explained in detail with full walkthrough example
+
+
+2.  Preemption — granularity (query/task/operator level), cost breakdown, 5 minimization strategies
+3.  Burst Policy — token bucket vs leaky bucket, burst ceiling factors, abuse prevention
+4.  Starvation Prevention — aging mechanism, WFQ within priority tier, min slot guarantee, credit bypass
+5.   Admission Control — Admit/Queue/Reject decision flow, required inputs, queue depth thresholds, forward-looking burst fleet check
+6   Observability Design (discussion prompt version — ties back to Requirement 5)
+7. Failure Recovery — scheduler crash recovery, in-flight query state, fairness history preservation
+
+
+
+
+
+warehouse
+core, memory, io mb per sec,
+
+look into user avg query and define
+a. small query
+b medium size query
+c. large
+peak load and peak load time, avergae load
+based on these we define
+
+number of slots  ( for example small query take 2 core, 8gb, 40mb/sec io)  = 1 slot
+Reference (small) query:
+  cpu:    2 cores
+  memory: 8 GB
+  io:     400 MB/s
+  weight: 1
+
+Medium query:
+  cpu:    6 cores      (3x)
+  memory: 24 GB        (3x)
+  io:     1,200 MB/s   (3x)
+  weight: 3
+
+Large query:
+  cpu:    16 cores     (8x)
+  memory: 64 GB        (8x)
+  io:     3,200 MB/s   (8x)
+  weight: 8
+
+warehouse:
+  cpu_cores:     32
+  memory_gb:     128
+  io_mb_per_sec: 6,000
+
+  Theoretical max slots = min(16, 16, 15) = 15
+
+  Warehouse M {
+    theoretical_slots:  15
+    usable_slots:        9    ← scheduler admits up to this
+    occupied_slots:      6    ← currently running
+    available_slots:     3    ← can admit 3 more slot-units right now
+  }
+
+  customer is assigned credit /hr. one credit is one small query running for one sec or one slot occupied fo rone sec
+
+
+
+2. ###Priority Classes
+Priority      Latency Expectation    Examples
+──────────────────────────────────────────────────────
+Interactive   Seconds               Dashboard, UI queries, ad-hoc lookups
+Batch         Minutes               Scheduled reports, ETL jobs
+Background    Hours (eventually)    Exports, model training, maintenance
+
+
+Tenants declare priority at submission, but the system enforces per-tenant priority quotas to
+prevent abuse and infers priority from query characteristics when not declared — with Batch as
+the safe default.
+
+
+3. ### Fairness
+There are actually two dimensions of fairness to solve:
+a. Cross-priority fairness   → Background queries must eventually run
+                               despite Interactive queries being present
+                               > a waiting query's effective priority increases the longer it waits:
+
+b. Cross-tenant fairness     → Tenant A should not monopolize slots
+                               at the expense of Tenant B at the same
+                               priority level
+                               >>Each tenant gets a fair share of available slots proportional to their quota tier:
+                                 Tenant A quota: 2,000 credits/hour  → weight 2
+                                 Tenant B quota: 1,000 credits/hour  → weight 1
+                                 Tenant C quota: 1,000 credits/hour  → weight 1
+
+                                 Slot allocation ratio: A:B:C = 2:1:1
+                                 → Out of every 4 slots, A gets 2, B gets 1, C gets 1
+                                 min slot reservation per tenant
+                                                           (floor that can never be taken away)
+
+4 ## Burst handling
+1.  peak burts absolute cap
+2. If tenant runs nothing for 10 minutes:
+Tenant quota:         1,000 credits/hour
+Fill rate:            1,000 / 3600 = 0.28 credits/second
+tokens accumulated = 0.28 × 600 = 168 credits saved up
+They can now burst up to 168 extra credits on top of their current rate —
+briefly running at higher throughput without being throttled.
+
+
+5 ### Observability
+real-time visibility into per-tenant resource consumption and and over time
+rich, real-time visibility with minimal impact on the query execution path.
+
+Query completes
+  → non-blocking write to local buffer
+  → query returns result to tenant immediately
+  → buffer flushes to aggregator every 5 seconds
+
+  lert triggers:
+    tenant_quota_utilization > 90%     → warn tenant
+    warehouse_slot_utilization > 85%   → consider scaling out
+    queue_depth > threshold            → admission pressure alert
+    tenant_credits_exhausted           → notify tenant + ops
+    p95_latency spike > 2x baseline    → performance degradation alert
+    throttle_events spike              → noisy tenant detection
+
+
+   6  ## scheduling
+
+     Higher priority queries run before lower priority ones
+    2. No tenant monopolizes slots (fairness across tenants)
+    3. Quota is enforced (credits consumed ≤ quota per hour)
+    4. Low priority queries eventually run (no starvation)
+    5. Burst is absorbed gracefully (token bucket)
+
+    schedule alrithm
+    1. weighted fair scheduling
+         credited consmed/tenant weight
+
+         Tenant A:  weight 4  (large quota tier)
+         Tenant B:  weight 2  (medium quota tier)
+         Tenant C:  weight 1  (small quota tier)
+
+         Total weight = 7
+         virtual_clock[tenant] += credits_consumed / tenant_weight
+
+         What it handles well
+         ✓ Cross-tenant fairness          → weights ensure proportional allocation
+         ✓ No tenant monopolization       → virtual clock self-corrects quickly
+         ✓ Naturally integrates quota      → weight derived from quota tier
+
+         What it handles poorly
+         ✗ Priority classes               → WFQ treats all queries equally
+                                            across tenants, no concept of
+                                            Interactive vs Background
+         ✗ Preemption                     → pure WFQ is non-preemptive
+
+     2. Multi-Level Feedback Queue (MLFQ)
+     different queue for different priority
+     What it handles well
+     ✓ Priority classes               → naturally modeled as queue levels
+     ✓ Adapts to query behavior       → long-running queries self-demote
+     ✓ Prevents priority abuse        → can't stay Interactive forever
+     What it handles poorly
+     ✗ Cross-tenant fairness          → within a queue level, no tenant
+                                        weighting — first in first out
+     ✗ Starvation                     → Queue 2 can starve if Queue 0
+                                        never empties (need aging on top)
+     ✗ Quota enforcement              → no native credit tracking
+
+
+     3. Option 3: Credit-Based Scheduling
+     The scheduler uses credit balance as the primary gate for admission.
+     quota consumed
+     replenish_rate = quota_credits_per_hour / 3600 (credits per second)
+     Drain Rate: When a query runs, it drains credits continuously based on how many resources it consumes
+     credit debt= When a query runs past credit exhaustion, the balance goes negative — the tenant is in credit debt.
+
+
+     7 ####premeptions
+     With preemption, a high priority query can forcibly reclaim slots from a low priority query already run
+
+     a. The entire query is killed and must restart from scratch.
+     b. A query is broken into a DAG of tasks (like map/reduce stages).
+     You kill the current running task, checkpoint the completed tasks, and resume from the
+     last completed task later.
+
+     Granularity options:
+       Query level         →  simple, full restart cost
+       Task level          →  moderate complexity, partial restart cost  ← best choice
+       Operator level      →  complex, minimal cost, rarely justified
+
+
+       8 burst handling
+       Three Factors That Determine Burst Ceiling
+       Factor 1: Burst duration target
+       How long should a maximum burst last? Typically 5-15 minutes is reasonable —
+        Factor 2: Co-tenant impact
+        Even with spare capacity, a burst should not consume more than a fixed fraction of the warehouse:
+
+
+        methid 1
+        total cridt for the customer
+        credit remaining
+        credit fill rate
+        max cap credit
+        method 2: leaking buckeet
+        no matter how much rate comes, we buffer and we process at max const rate
+
+       ### how to prevent starvation
+        a. Priority Aging (Cross-Priority Starvation)
+        effective_priority = base_priority + (wait_time_seconds × aging_rate)
+
+        Scheduler always uses effective priority, not declared priority
+        aging_rate is derived from a max starvation SLA:
+
+        b. Weighted Fair Queuing (Cross-Tenant Starvation)
+
+           Aging solves starvation across priority levels, but not across tenants at the same level
+           One tenant submitting many same-priority queries can still starve another tenant's single query
+           Fix: apply WFQ (virtual clock) within each effective priority tier, so slot share stays proportional to tenant weight even among queries of equal priority
+
+        c. Minimum Slot Guarantee (Hard Floor)
+        Aging is soft and has delay — for a hard guarantee, reserve at least 1 slot per active tenant regardless of priority, quota, or load
+        Ensures every tenant always makes some progress, even under heavy contention
+
+        d,Credit Bypass at Starvation Threshold
+
+          Credit-exhausted tenants can be blocked by quota even after aging raises their priority
+          Fix: once wait time hits max_starvation_seconds, bypass the credit check and admit anyway —
+          tenant goes deeper into credit debt, which self-corrects via the normal replenishment/cooldown mechanism
+
+
+####### Discussion Prompt 5: Admission Control
+"When the cluster is fully saturated, how do you decide which new queries to
+admit versus queue versus reject? What information does the admission controller need?"
+          Summary
+
+          dmission Controller {
+
+            inputs:
+              tenant_state        (credits, burst tokens, quota usage)
+              query_classification (priority, slot weight, est. duration)
+              cluster_state        (slots free, queue depth, burst fleet trajectory)
+              sla_context          (tenant tier, current wait times)
+
+            decision:
+              ADMIT    if solvent AND slots available
+              QUEUE    if solvent AND (slots unavailable but queue healthy
+                        AND capacity trending favorable)
+              REJECT   if insolvent (and priority doesn't allow overdraft)
+                        OR queue depth exceeded
+                        OR no capacity relief trending
+                        OR per-tenant queue limit hit
+          }
+
+          Three outcomes:        Admit, Queue, Reject
+
+          Required inputs:        tenant solvency, query classification,
+                                  cluster state, capacity trajectory, SLA context
+
+          Queue vs Reject rule:   Interactive → queue briefly then reject
+                                  Batch/Background → always queue
+
+          Forward-looking:        check burst fleet trajectory before rejecting
+                                  (capacity coming soon → queue instead of reject)
+
+          Fairness in queueing:   per-tenant queue depth cap prevents one
+                                  tenant from filling the queue
+
+          Rejection quality:      always return reason + retry guidance,
+                                  never a silent failure
+
+
+
+$$$$$$Observability Design — Summary
+The core challenge
+
+The observability layer must give operators rich, real-time visibility into per-tenant resource consumption without itself becoming a single point of contention — if every query had to synchronously report metrics to a central collector, that collector would become a bottleneck capable of taking down the whole platform under load.
+Quota metrics — "is this tenant within limits?"
+
+These track credits consumed this hour, credits remaining, token bucket level, and quota utilization percentage, giving operators the single most important glance-able signal: how close is this tenant to hitting their cap. Quota utilization percentage in particular is typically the number operators watch most closely, since it's the earliest warning sign of an impending throttle event.
+Execution metrics — "is this tenant getting good service?"
+
+These track queries running/queued/completed/rejected, average queue wait time, p95 execution latency, and preemption counts, which together reveal whether scheduling decisions are translating into a good or bad real-world experience for that tenant. P95 latency matters more than average here because a small number of badly-delayed queries can dominate a tenant's perceived experience even if most queries are fast.
+Resource metrics — "what is this tenant actually costing the cluster?"
+
+These track slot-hours consumed, CPU/memory/IO consumption, and average slot weight over time, and are mainly used for capacity planning and billing reconciliation rather than live scheduling decisions. A rising average slot weight is a particularly useful leading indicator, since it predicts future quota pressure before the tenant actually breaches their limit.
+Async, non-blocking emission
+
+Query execution must never wait on metrics being written — each warehouse writes to a local in-memory buffer and returns control to the query immediately, with the actual flush to a central system happening on a separate timer completely decoupled from the query's critical path. This ensures a slow or unavailable metrics pipeline can never add latency to actual query execution.
+Pre-aggregation at the source
+
+Instead of shipping one event per query — which would produce millions of tiny events per minute at scale — each warehouse rolls up metrics locally over a short window (e.g. every 5-10 seconds) into one summary record per tenant containing totals like credits consumed and query count. This cuts the volume hitting the central aggregator by orders of magnitude, turning millions of raw events into thousands of windowed summaries.
+Tiered storage by recency and use case
+
+Real-time dashboards read only from a hot, in-memory tier holding roughly the last hour at high granularity, so dashboard refreshes never touch a slower database under load. Data ages out into a warm time-series tier for trend analysis over days, and finally into a cold object-storage tier with hourly rollups for billing and SLA reporting — keeping the expensive durable layers entirely out of the live dashboard path.
+Alerting on top of the metrics
+
+Operators need proactive signals rather than just dashboards to watch, so the system fires alerts on conditions like tenant quota utilization crossing 90%, warehouse slot utilization crossing 85%, queue depth exceeding thresholds, or p95 latency spiking well above baseline. These thresholds turn the same underlying metric stream into early-warning signals for both per-tenant problems (approaching quota) and platform-wide problems (capacity pressure).
+Why this design avoids becoming a bottleneck
+
+The volume problem is solved by pre-aggregating at the source rather than shipping raw per-query events, while the latency problem is solved by fully decoupling metric emission from the query execution path. Both techniques are necessary together — decoupling alone still leaves a central aggregator that drowns under raw event volume at scale, just slightly later than if it were synchronous.
+Sonnet 4.6 High
+
+
+
+%%%%% failure and reco ery
+
+Failure Recovery — Elaborated Summary
+What's at risk when the scheduler crashes
+
+A crash threatens to lose in-flight query state, queue ordering, tenant credit balances, WFQ virtual clocks,
+ and aging timers — all the state the scheduler was holding in memory to make fast decisions. Losing any of
+  these silently breaks correctness: tenants could get double quota, fairness history could reset and erase a
+  starved query's earned priority boost, or worse, the system could lose track of queries actually executing on
+   warehouses.
+
+   Core design principle
+
+The scheduler should be stateless in memory but durable in storage — meaning all state needed for correctness
+is written to a durable store (via write-ahead log or checkpoint) before or as decisions are made, so that a
+crash only loses what's truly unrecoverable, not state that determines fairness or billing. This way, a new
+scheduler instance can reconstruct its world from persisted data rather than starting from a blank slate.
+What gets persisted, and how
+
+Credit balances and WFQ virtual clocks are written synchronously to a write-ahead log on every transaction,
+because losing even one update could silently shift fairness or billing in a tenant's favor. Queue contents are
+ checkpointed periodically (every few seconds) with WAL covering the gap, while aging timers aren't stored at
+ all — they're recomputed from the queue entry timestamp, since aging is just a function of now - entry_time.
+
+Recovery sequence after crash
+
+When a new scheduler instance starts, it first loads the last checkpoint and replays the WAL to
+reconstruct credit balances, virtual clocks, and queue state as of the crash moment.
+It then reconciles this reconstructed state against what warehouses report they're actually running,
+since the scheduler's last-known view may be stale relative to real cluster activity. Any discrepancies are
+resolved — queries running on a warehouse but missing from scheduler state are adopted back into slot accounting,
+ while queries the scheduler thinks are running but the warehouse denies are treated as failed and requeued.
+Why warehouses must be independently authoritative
+
+If the scheduler were the only system that knew "query X is running on warehouse Y," a scheduler crash would
+orphan that query — no one would ever free its slot or bill its credits. By having warehouses independently
+track and heartbeat their own running queries to the scheduler, in-flight execution state becomes recoverable
+purely by asking warehouses what they're doing, with zero dependency on scheduler-side memory surviving.
+Preserving fairness history specifically
+
+WFQ virtual clocks must be persisted synchronously in the WAL because losing them means the scheduler "forgets"
+who has been over- or under-served, potentially giving a tenant an unfair advantage immediately after recovery.
+Aging timers need no such special handling — because they're derived from queue entry timestamps rather
+than stored as live counters, simply recovering the queue checkpoint automatically restores correct aging
+behavior with no extra reconciliation logic.
+
+Handling the gap between crash and recovery
+
+While the scheduler is down, queries already running keep executing uninterrupted on their warehouses,
+since execution doesn't depend on the scheduler staying alive — only new admissions pause and the queue grows
+during the outage. This means a scheduler crash should degrade gracefully to "no new admissions" rather than
+cascading into killing all running work, which is an important separation between the scheduling plane and
+the execution plane.
+
+Multi-instance scheduler as a stronger alternative
+
+Rather than relying purely on crash-then-reconcile recovery, a more robust design runs the scheduler as a
+leader-follower cluster using a consensus protocol (like Raft), where followers replicate the WAL in real
+time alongside the leader. If the leader crashes, a follower is promoted almost instantly with near-zero state
+loss — turning what would otherwise be a multi-second reconciliation process into a sub-second failover.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

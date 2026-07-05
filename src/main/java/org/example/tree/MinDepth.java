@@ -19,14 +19,18 @@ rightDepth = 1
  */
 public class MinDepth {
 
-    int minDepthRecursionDFS(TreeNode root) {
-        if (root == null) return 0;
+    int minDepthRecursionDFS(TreeNode node) {
+        if (node == null) return 0;
 
-        // if one child is null, ignore it
-        if (root.left == null) return 1 + minDepthRecursionDFS(root.right);
-        if (root.right == null) return 1 + minDepthRecursionDFS(root.left);
+        int leftDepth  = minDepthRecursionDFS(node.left);
+        int rightDepth = minDepthRecursionDFS(node.right);
 
-        return 1 + Math.min(minDepthRecursionDFS(root.left), minDepthRecursionDFS(root.right));
+        // one child missing — must go down the side that exists
+        if (node.left == null)  return 1 + rightDepth;
+        if (node.right == null) return 1 + leftDepth;
+
+        // both children exist — now min is safe
+        return 1 + Math.min(leftDepth, rightDepth);
     }
 
     public static int minDepthBFSUsingQueue(TreeNode root) {

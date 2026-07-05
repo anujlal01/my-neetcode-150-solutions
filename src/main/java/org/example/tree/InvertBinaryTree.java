@@ -36,7 +36,7 @@ Output: []
 //Solutions:
 //Stack DFS
 //recursion DFS
-//queye : BFS
+//queye  linkedIn : BFS
 
 import java.util.*;
 
@@ -61,7 +61,7 @@ public class InvertBinaryTree {
     }
 
     // Helper: level order print (to verify result)
-    //BFS: uses FIFO queue to traverse node at each level by level
+    //BFS: uses FIFO linkedin queue to traverse node at each level by level
     public static List<Integer> levelOrder(TreeNode root) {
         List<Integer> result = new ArrayList<>();
         if (root == null) return result;
@@ -80,6 +80,7 @@ public class InvertBinaryTree {
         return result;
     }
 
+    //DFS using stack
     public static TreeNode invertTreeDFSWithStack(TreeNode root) {
         if (root == null) return null;
 

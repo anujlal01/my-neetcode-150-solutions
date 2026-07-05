@@ -2,45 +2,42 @@ package org.example.dynamic;
 
 public class HouseRobber2 {
     /*
-    You are a professional robber planning to rob houses along a street. Each house has a certain amount of money stashed. All houses at this place are arranged in a circle. That means the first house is the neighbor of the last one. Meanwhile, adjacent houses have a security system connected, and it will automatically contact the police if two adjacent houses were broken into on the same night.
+    You are a professional robber planning to rob houses along a street.
+    Each house has a certain amount of money stashed. All houses at this place are arranged in a circle.
+    That means the first house is the neighbor of the last one. Meanwhile, adjacent houses have a
+    security system connected, and it will automatically contact the police if two adjacent houses
+    were broken into on the same night.
 
-Given an integer array nums representing the amount of money of each house, return the maximum amount of money you can rob tonight without alerting the police.
+Given an integer array nums representing the amount of money of each house,
+return the maximum amount of money you can rob tonight without alerting the police.
 
 Example 1:
 
 Input: nums = [2,3,2]
 Output: 3
-Explanation: You cannot rob house 1 (money = 2) and then rob house 3 (money = 2), because they are adjacent houses.
+Explanation: You cannot rob house 1 (money = 2) and then rob house 3 (money = 2),
+because they are adjacent houses.
      */
 
     /*
     In the original problem:
 
 Houses are linear
-
 Now:
-
 Houses are in a circle
-
 So:
-
 first house ↔ last house (adjacent)
+
 2. Why This Breaks the Original DP
-
 In House Robber I, we could safely do:
-
 dp[i] = max(dp[i-1], nums[i] + dp[i-2])
 
 But now:
-
 If you rob house 0, you cannot rob house n-1
-
 So:
-
 You cannot take both first and last
 
 Core Insight (Very Important)
-
 Convert circular → linear by splitting into two cases:
 
 Case 1: Exclude last house

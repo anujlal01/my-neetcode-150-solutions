@@ -2,24 +2,19 @@ package org.example.backtracking;
 
 import java.util.ArrayList;
 import java.util.List;
+/*
+LeetCode #46 — Permutations.
+The Problem
+Given an array of distinct integers, return all possible permutations.
+Input:  [1, 2, 3]
+Output: [[1,2,3], [1,3,2], [2,1,3], [2,3,1], [3,1,2], [3,2,1]]
+Total permutations = N! → 3! = 6 ✓
 
+ */
 public class permutation {
 
     public static void  main(String[] args) {
         int[] num = { 1,2,3 };
-
-        /*
-        expected result
-          [
-            [1,2,3],
-            [1,3,2],
-            [2,1,3],
-            [2,3,1],
-            [3,1,2],
-            [3,2,1]
-           ]
-         */
-
         /**
          * At each step:
          * → pick any number that is NOT already used

@@ -13,22 +13,25 @@ Useful for:
 Copying a tree
 Serialization
 Example:
-      4
-     / \
-    2   5
-   / \
-  1   3
+  Tree:
+         *         1
+         *        / \
+         *       2   3
+         *      / \   \
+         *     4   5   6
 
-Preorder: 4 2 1 3 5
+Preorder: 1,2,4,5,3,6
  */
-public class PreOrder {
-    public List<Integer> preorder(TreeNode root) {
+public class
+
+PreOrder {
+    public static List<Integer> preorder(TreeNode root) {
         List<Integer> result = new ArrayList<>();
         dfs(root, result);
         return result;
     }
 
-    private void dfs(TreeNode node, List<Integer> result) {
+    private static void dfs(TreeNode node, List<Integer> result) {
         if (node == null) return;
 
         result.add(node.val);   // Root
@@ -60,5 +63,26 @@ public class PreOrder {
         }
 
         return result;
+    }
+
+    public static void main(String[] args) {
+        /*
+         * Tree:
+         *         1
+         *        / \
+         *       2   3
+         *      / \   \
+         *     4   5   6
+         */
+        TreeNode root = new TreeNode(1);
+        root.left = new TreeNode(2);
+        root.right = new TreeNode(3);
+        root.left.left = new TreeNode(4);
+        root.left.right = new TreeNode(5);
+        root.right.right = new TreeNode(6);
+
+        // ── Recursive ──
+        List<Integer> pre = preorder(root);
+        System.out.println("Recursive pre-order  : " + pre);   // [1, 2, 4, 5, 3, 6]
     }
 }

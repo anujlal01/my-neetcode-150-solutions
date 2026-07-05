@@ -2,11 +2,15 @@ package org.example.backtracking;
 
 import java.util.ArrayList;
 import java.util.List;
-
+/*
+Palindrome Partitioning — LeetCode #131.
+input string s,
+return all possible ways to split it such that every substring in the partition is a palindrome.
+ */
 public class allPalindonepartitions {
 
     public static void main(String[] args) {
-        String s = "aab";
+        String s = "level";
 
         /**
          * s = "aab"
@@ -24,6 +28,9 @@ public class allPalindonepartitions {
          * ["l","e","v","e","l"] → splits every single character
          * ["l","eve","l"] → splits "l" | "eve" | "l"
          * ["level"] → no split, whole string is a palindrome
+         *
+         *
+         *
          *
          *
          * Time complexity:

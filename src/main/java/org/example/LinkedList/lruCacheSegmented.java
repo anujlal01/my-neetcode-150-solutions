@@ -6,37 +6,37 @@ import java.util.concurrent.locks.ReentrantLock;
 public class lruCacheSegmented {
 
     class SegmentedLRUCache {
-        private final Segment[] segments;
-        private final int numSegments;
+        private final LruCache[] lruCaches;
+        private final int numOfLruCache;
 
-        public SegmentedLRUCache(int capacity, int numSegments) {
-            this.numSegments = numSegments;
-            this.segments = new Segment[numSegments];
+        public SegmentedLRUCache(int capacity, int numofCaches) {
+            this.numOfLruCache = numofCaches;
+            this.lruCaches = new LruCache[numofCaches];
 
-            int perSegmentCap = capacity / numSegments;
+            int perSegmentCap = capacity / numofCaches;
 
-            for (int i = 0; i < numSegments; i++) {
-                segments[i] = new Segment(perSegmentCap);
+            for (int i = 0; i < numofCaches; i++) {
+                lruCaches[i] = new LruCache(perSegmentCap);
             }
         }
 
         private int getSegmentIndex(int key) {
             int hash = Integer.hashCode(key);
-            return hash & (numSegments - 1); // assumes power of 2
+            return hash & (numOfLruCache - 1); // assumes power of 2
         }
 
         public int get(int key) {
-            return segments[getSegmentIndex(key)].get(key);
+            return lruCaches[getSegmentIndex(key)].get(key);
         }
 
         public void put(int key, int value) {
-            segments[getSegmentIndex(key)].put(key, value);
+            lruCaches[getSegmentIndex(key)].put(key, value);
         }
     }
 
 
 
-    static class Segment {
+    static class LruCache {
 
         private static class Node {
             int key, value;
@@ -55,7 +55,7 @@ public class lruCacheSegmented {
         private final Node head; // dummy head (MRU side)
         private final Node tail; // dummy tail (LRU side)
 
-        public Segment(int capacity) {
+        public LruCache(int capacity) {
             this.capacity = capacity;
             this.map = new HashMap<>();
             this.lock = new ReentrantLock();

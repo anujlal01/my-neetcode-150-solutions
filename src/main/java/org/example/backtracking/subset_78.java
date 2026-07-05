@@ -5,18 +5,15 @@ import java.util.List;
 
 public class subset_78 {
 
+    /*
+    The ProblemGiven an array of distinct integers, return all possible subsets (the power set).
+    Input:  [2, 15, 9]
+   Output: [], [2], [15], [9], [2,15], [2,9], [15,9], [2,15,9]
+   Total subsets = 2^N → 2^3 = 8 ✓
+     */
     public static void main(String[] args) {
         int[] num = { 2, 15,9 };
-        /*
-         * []
-         * [2]
-         * [2, 15]
-         * [2, 15, 9]
-         * [2, 9]
-         * [15]
-         * [15, 9]
-         * [9]
-         */
+
         int index = 0;
         List<List<Integer>> result = new ArrayList<List<Integer>>();
         subset(num, index, new ArrayList<>(), result);

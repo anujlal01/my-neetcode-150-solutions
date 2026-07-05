@@ -1,10 +1,10 @@
 package org.example.BitManipulation;
 
 /*
-Given an integer n, return an array ans of length n + 1 such that for each i (0 <= i <= n), ans[i] is the number of 1's in the binary representation of i.
+Given an integer n, return an array ans of length n + 1 such that for each i (0 <= i <= n),
+ans[i] is the number of 1's in the binary representation of i.
 
 Example 1:
-
 Input: n = 2
 Output: [0,1,1]
 Explanation:
@@ -93,6 +93,7 @@ Full Algorithm
         for (int i = 1; i <= n; i++) {
             //i >> 1=> Remove last bit using i >> 1
             //(i & 1); => Add 1 if current number is odd or 0 if number is even
+            System.out.println("i="+i +" i>>="+ans[i >> 1]);
             ans[i] = ans[i >> 1] + (i & 1);
         }
 
@@ -101,19 +102,13 @@ Full Algorithm
 
     public static void main(String[] args) {
 
-        int n1 = 2;
-        System.out.println("Input: n = " + n1);
-        System.out.println("Output: " + Arrays.toString(countBits(n1)));
-        System.out.println();
 
         int n2 = 5;
         System.out.println("Input: n = " + n2);
         System.out.println("Output: " + Arrays.toString(countBits(n2)));
         System.out.println();
 
-        int n3 = 10;
-        System.out.println("Input: n = " + n3);
-        System.out.println("Output: " + Arrays.toString(countBits(n3)));
+
     }
 }
 

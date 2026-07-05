@@ -1,0 +1,75 @@
+LeetCode 210: Course Schedule II:   org.example.graphs.CourseSchedule2.java:
+fifo queue with number of dependencies
+
+LeetCode 1751-style,: max event  MaxEvents
+
+leetCode 95: Unique Binary Search Trees II:You're given an integer n. Your task is to generate
+all possible structurally unique Binary Search Trees (BSTs) that can be formed using the values 1 to n,
+where each value is used exactly once across each tree.
+TreePermutations.java: recursion left and write tree
+
+Leetcode 5 longest palindrome: org.example.dynamic.biggestPalindrome.  odd and even center
+
+LeetCode 136: Single Number: org.example.BitManipulation.SingleNumber  Xor
+
+LeetCode 981: Time Based Key-Value Store:   org.example.BinarySearch.TimeBaseKVStore: Map<String, List<(timestamp, value)>>
+
+
+LeetCode 917: Reverse Only Letters: lassic two-pointer problem. reverseOnlyLetters.java
+
+LeetCode 155: Min Stack.  last in first out
+Design a stack data structure that supports the usual stack operations,
+but also supports retrieving the minimum element in the stack —
+all operations should run in O(1) time.
+org.example.stack.MinStack.java
+
+
+
+
+
+LeetCode 55: Jump Game
+You are given an integer array nums where each element nums[i] represents the maximum number
+of steps you can jump forward from index i. You start at index 0 (the first element) and
+ your goal is to determine whether you can reach the last index of the array.
+org.example.greedy.JumpGame.java   true or false
+org.example.greedy.JumpGame2.java  path
+
+
+LeetCode 2449: Minimum Number of Operations to Make Arrays Similar MakeArraySame.java
+
+LeetCode 572: Subtree of Another Tree. check treeA is subtree of B  : org.example.tree.subtree.java
+
+
+LeetCode 271: Encode and Decode Strings
+You need to design an algorithm to encode a list of strings into a single string,
+and then decode that single string back into the original list of strings.
+org.example.ArraysAndHashing.EncodeDecodeStrings.java
+
+LeetCode 588: Design In-Memory File System
+
+Leetcode LeetCode 729: My Calendar
+
+LeetCode 146: LRU Cache
+org.example.LinkedList.lruCache   and org.example.LinkedList.SegmentedLRUCache
+
+LeetCode 261  Graph Valid Tree
+ You are given n nodes labeled from 0 to n-1 and a list of undirected edges.
+ You need to determine if these edges form a valid tree.
+ A valid tree must satisfy both conditions:
+ Connected — every node is reachable from every other node
+
+ LeetCode 872: Leaf-Similar Trees
+ You are given the roots of two binary trees root1 and root2.
+ Two binary trees are considered leaf-similar if their leaf value sequences are the same.
+ org.example.snowflake.LeafSimilarTree.java
+
+Implement rate limiter:
+
+
+
+
+
+
+
+
+

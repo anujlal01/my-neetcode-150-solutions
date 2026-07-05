@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Design a time-based key-value data structure that can store multiple values for the same key at different time stamps and retrieve the key's value at a certain timestamp.
+ * Design a time-based key-value data structure that can store multiple values for the
+ * same key at different time
+ * stamps and retrieve the key's value at a certain timestamp.
  *
  * Implement the TimeMap class:
  *

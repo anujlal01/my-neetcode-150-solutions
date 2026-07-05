@@ -1,13 +1,12 @@
 package org.example.heap;
 /*
-The median is the middle value in an ordered integer list. If the size of the list is even, there is no middle value and the median is the mean of the two middle values.
+The median is the middle value in an ordered integer list. If the size of the list is even,
+there is no middle value and the median is the mean of the two middle values.
 
-For example, for arr = [2,3,4], the median is 3. For example, for arr = [2,3], the median is (2 + 3) / 2 = 2.5. Implement the MedianFinder class:
+For example, for arr = [2,3,4], the median is 3. For example, for arr = [2,3], the median is (2 + 3) / 2 = 2.5.
 
-MedianFinder() initializes the MedianFinder object. void addNum(int num) adds the integer num from the data stream to the data structure. double findMedian() returns the median of all elements so far. Answers within 10-5 of the actual answer will be accepted.
 
 Example 1:
-
 Input
 ["MedianFinder", "addNum", "addNum", "findMedian", "addNum", "findMedian"]
 [[], [1], [2], [], [3], []]
@@ -35,7 +34,6 @@ Invariants:
 left.size() == right.size() OR left.size() == right.size() + 1
 
 All elements in left ≤ all elements in right
-
 Heaps give:
 O(log n) insertion
 O(1) median lookup

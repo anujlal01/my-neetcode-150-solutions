@@ -57,6 +57,10 @@ Key concept — In-degree: The number of prerequisites a course still needs befo
         //
         // adj.get(b) contains all courses that become available once
         // course b is completed — i.e. b UNLOCKS those courses.
+
+
+        //example: [B,A] [C,A] [D,B], [D,C]
+        // B requires A, C requires A, D requires B and C
         // ----------------------------------------------------------------
         List<List<Integer>> adj = new ArrayList<>();
         for (int i = 0; i < numCourses; i++) {
@@ -76,12 +80,19 @@ Key concept — In-degree: The number of prerequisites a course still needs befo
         // ----------------------------------------------------------------
         int[] inDegree = new int[numCourses];
 
+
+        //this will make
+        //A ->[B,C]
+        //B -> [D]
+        //C  -> D
+        //A0,B1,C1,D2
         for (int[] pair : prerequisites) {
             int a = pair[0];   // course that requires a prerequisite
             int b = pair[1];   // the prerequisite course
 
             adj.get(b).add(a); // b → a: taking b unlocks a
             inDegree[a]++;     // a needs one more course before it
+
         }
 
         // ----------------------------------------------------------------

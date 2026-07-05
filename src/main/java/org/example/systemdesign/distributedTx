@@ -1,0 +1,134 @@
+Functional
+Begin Transaction
+Commit Transaction
+Abort Transaction
+Transaction Status
+Retry
+Recovery
+
+Non Functional
+Consistency
+Availability
+Durability
+Fault Tolerance
+Scalability
+Latency
+ACID : atomicity, consistency,isolation,durability
+
+Transaction Coordinator
+    Orchestrates transaction
+    Collects votes
+    Makes final decision
+Participants
+    Services/Databases
+    that perform work
+Transaction Log (WAL)
+    Persistent transaction state
+State Store
+    Transaction metadata
+    Participant states
+
+
+    Class Transaction {
+        String transactionId;
+        TransactionStatus status;
+        List<ParticipantState> participants;
+    }
+
+    class ParticipantState {
+        String participantId;
+        Vote vote;
+        ParticipantStatus status;
+    }
+
+    2PC
+        Prepare
+        Commit
+    3PC
+        CanCommit
+        PreCommit
+        Commit
+
+   Failure Handling
+        Coordinator Crash
+        Participant Crash
+        Network Partition
+        Timeouts
+        Duplicate Messages
+        Lost Messages
+
+   Recovery
+        Coordinator Recovery
+        Participant Recovery
+        WAL Replay
+
+   Scalability
+        Coordinator Sharding
+        Transaction Partitioning
+        Distributed Coordinators
+
+
+2PC
+   Phase 1: Prepare
+   Coordinator
+       -> PREPARE
+
+   Participants
+       -> lock resources
+       -> validate
+       -> write PREPARED
+       -> YES / NO
+
+   Decision:
+   All YES  -> Commit
+   Any NO   -> Abort
+   Phase 2: Commit
+   Coordinator
+       -> COMMIT
+
+   Participants
+       -> apply changes
+       -> release locks
+       -> write COMMITTED
+
+   or
+
+   Coordinator
+       -> ROLLBACK
+
+   Participants
+       -> undo changes
+       -> release locks
+   State Machine
+   INITIATED
+       |
+   PREPARING
+       |
+       +--> ABORTING --> ABORTED
+       |
+       +--> PREPARED
+               |
+          COMMITTING
+               |
+          COMMITTED
+   Recovery
+   Coordinator restart
+       -> read WAL
+       -> continue transaction
+
+   Participant restart
+       -> read WAL
+       -> ask coordinator for outcome
+   Advantages
+   Strong Consistency
+   Atomic Commit
+   Disadvantages
+   Coordinator Bottleneck
+   Long-held Locks
+   Blocking Protocol
+   Poor Scalability
+
+
+   2PC: prepare commit or rollback
+   3pC: can commit: no lock, pre commit , commit-rollback
+

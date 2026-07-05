@@ -1,0 +1,6 @@
+n & (n - 1)  →  clears the lowest set bit of n
+i & 1   for checking number is odd or even. i&1 = 1 for odd and 0 for even
+i>>1:  It removes the last binary digit.
+a ^ a = 0  xor with itself get you 0
+
+bit = n & 1 = etract last bit.

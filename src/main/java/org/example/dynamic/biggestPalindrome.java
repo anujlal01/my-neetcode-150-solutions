@@ -9,8 +9,10 @@ import java.util.List;
  * when we select center we dont know whether palendorm is ordd or even so we check for both even and odd
  *
  * The Core Idea
- * A palindrome reads the same forwards and backwards. The key insight of this algorithm is: every palindrome has a center, and it expands symmetrically outward from that center.
- * So instead of checking every possible substring (which is slow), we plant a flag at each possible center and ask: "How far can I expand left and right while the characters still match?"
+ * A palindrome reads the same forwards and backwards. The key insight of this algorithm is:
+ * every palindrome has a center, and it expands symmetrically outward from that center.
+ * So instead of checking every possible substring (which is slow), we plant a flag at each possible center and
+ * ask: "How far can I expand left and right while the characters still match?"
  *
  * The Tricky Part – Two Types of Centers
  * This is the most important thing to understand before anything else.
@@ -23,7 +25,8 @@ import java.util.List;
  * a b b a
  *    ↑↑
  *  center gap
- * So for a string of length n, there are 2n - 1 possible centers — n single characters + n-1 gaps between characters. We must check both types.
+ * So for a string of length n, there are 2n - 1 possible centers — n single characters + n-1 gaps between characters.
+ * We must check both types.
  *
  * The Expansion Logic
  * Once you pick a center, you place two pointers — one going left, one going right — and keep expanding as long as:
@@ -67,6 +70,10 @@ import java.util.List;
  * At each position, run two expansions — one treating it as an odd-center, one as an even-center (gap)
  * Keep a running record of the longest palindrome found so far
  * After visiting all centers, return the longest one
+ *
+ *
+ * The algorithm is O(n²) time, O(1) space.
+ *
  */
 public class biggestPalindrome {
 

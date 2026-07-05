@@ -1,0 +1,144 @@
+public interface FileStorageSystem {
+
+    void createFile(String path)
+        throws FileAlreadyExistsException;
+
+    byte[] readFile(String path)
+        throws FileNotFoundException;
+
+    void writeFile(String path, byte[] content)
+        throws IOException;
+
+    void deleteFile(String path)
+        throws IOException;
+
+    void createDirectory(String path)
+        throws DirectoryAlreadyExistsException;
+
+    void deleteDirectory(String path)
+        throws IOException;
+
+    List<String> listDirectory(String path)
+        throws IOException;
+
+    void move(String source, String target)
+        throws IOException;
+}
+
+
+
+ Class FileNode {
+      String                name;
+      FileNode              parent;
+      Map<String, FileNode> children;   // null = file, non-null = directory.  key the  child name and value is node object.
+                                        //one entry for each file/director under the directory
+      FileMetadata          metadata;
+  }
+
+  class FileMetadata {
+      String   path;
+      String   name;
+      long     sizeBytes;
+      boolean  isDirectory;             // derived once, here
+      Instant  createdAt;
+      Instant  lastModifiedAt;
+  }
+
+  ConcurrentHashMap<String, FileNode> pathIndex;
+  // "/users/alice/docs/report.pdf" → FileNode
+
+  //if we dont have  index
+  FileNode resolve(String path) {
+        // path = "/users/alice/docs"
+        String[] parts = path.split("/");   // ["", "users", "alice", "docs"]
+        FileNode current = root;
+
+        for (String part : parts) {
+            if (part.isEmpty()) continue;   // skip leading ""
+            current = current.children.get(part);
+            if (current == null) throw new FileNotFoundException(path);
+        }
+        return current;
+    }
+
+  for finding file: DFS traversing. stack. last in first out
+
+  public List<String> findByName(String startDirPath, String targetName) {
+
+      // validate inputs
+      if (targetName == null || targetName.isBlank()) {
+          throw new InvalidPathException("Target filename cannot be blank");
+      }
+
+      // O(1) lookup of the start node from our path index
+      FileNode startDir = pathIndex.get(startDirPath);
+      if (startDir == null) {
+          throw new FileNotFoundException("Directory not found: " + startDirPath);
+      }
+      if (startDir.children == null) {
+          throw new InvalidPathException("Start path is not a directory: " + startDirPath);
+      }
+
+      List<String> results = new ArrayList<>();
+      Stack<FileNode> stack = new Stack<>();
+      stack.push(startDir);
+
+      while (!stack.isEmpty()) {
+          FileNode current = stack.pop();
+
+          // iterate over children map values — O(1) per child
+          for (FileNode child : current.children.values()) {
+
+              // check name match — independent of whether it's a dir or file
+              if (child.name.equals(targetName)) {
+                  results.add(child.metadata.path);
+              }
+
+              // if directory, push onto stack to explore its subtree
+              if (child.children != null) {
+                  stack.push(child);
+              }
+          }
+      }
+
+      return results;     // empty list if no matches — never null
+  }
+
+
+  //optimization
+
+  1. pathIndex — Map<String, FileNode>
+
+  2. findFile — O(N) traversal across millions of nodes
+  so inverted index
+  Fix: Inverted name index — Map<String, List<String>>
+  "report.pdf" → ["/users/alice/docs/report.pdf", "/users/bob/report.pdf"]
+
+  3.
+   readFile / createFile — huge file sizes
+  Never load entire file into memory as byte[].
+  Fix: Streaming I/O
+  java// read
+  InputStream  read(String path)    // caller reads chunks
+
+  // write
+  OutputStream write(String path)   // caller writes chunks
+
+
+  4. striped locks
+  // fixed array of locks — created once, never destroyed
+  private final ReadWriteLock[] locks;
+
+  public LockManager(int stripes) {
+      locks = new ReadWriteLock[stripes];
+      for (int i = 0; i < stripes; i++) {
+          locks[i] = new ReentrantReadWriteLock();
+      }
+  }
+
+  public ReadWriteLock getLock(String path) {
+      // same path always maps to same lock — deterministic
+      int bucket = Math.abs(path.hashCode() % locks.length);
+      return locks[bucket];
+  }
+

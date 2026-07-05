@@ -8,21 +8,21 @@ class NqueensTest {
 
     @Test
     void test_solveNQueens_n4() {
-        Nqueens solution = new Nqueens();
+        NQueens solution = new NQueens();
         List<List<String>> result = solution.solveNQueens(4);
         assertEquals(2, result.size());
     }
 
     @Test
     void test_solveNQueens_n1() {
-        Nqueens solution = new Nqueens();
+        NQueens solution = new NQueens();
         List<List<String>> result = solution.solveNQueens(1);
         assertEquals(1, result.size());
     }
 
     @Test
     void test_solveNQueens_boardSize() {
-        Nqueens solution = new Nqueens();
+        NQueens solution = new NQueens();
         List<List<String>> result = solution.solveNQueens(4);
         assertEquals(4, result.get(0).size());
     }

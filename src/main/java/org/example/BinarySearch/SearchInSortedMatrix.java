@@ -42,8 +42,8 @@ Compare matrix[row][col] with target
      */
 
     public boolean searchMatrix(int[][] matrix, int target) {
-        int m = matrix.length;
-        int n = matrix[0].length;
+        int m = matrix.length;    //rows
+        int n = matrix[0].length;  //columns
 
         int left = 0, right = m * n - 1;
 

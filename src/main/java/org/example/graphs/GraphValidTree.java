@@ -1,22 +1,24 @@
 package org.example.graphs;
 /*
-Given n nodes labeled from 0 to n - 1 and a list of undirected edges (each edge is a pair of nodes), write a function to check whether these edges make up a valid tree.
+LeetCode 261  Graph Valid Tree
+Given n nodes labeled from 0 to n - 1 and a list of undirected edges (each edge is a pair of nodes),
+write a function to check whether these edges make up a valid tree.
 
-You can assume that no duplicate edges will appear in edges. Since all edges are undirected, [0, 1] is the same as [1, 0] and thus will not appear together in edges.
+You can assume that no duplicate edges will appear in edges. Since all edges are undirected, [0, 1]
+is the same as [1, 0] and thus will not appear together in edges.
 
 Example 1:
-
 Input: n = 5 edges = [[0, 1], [0, 2], [0, 3], [1, 4]]
 Output: true.
-Example 2:
 
+Example 2:
 Input: n = 5 edges = [[0, 1], [1, 2], [2, 3], [1, 3], [1, 4]]
 Output: false.
 
 A graph is a valid tree if it satisfies both conditions:
 
-All nodes are connected — one single component (no islands)
-No cycles — exactly n-1 edges, and no loops
+1. All nodes are connected — one single component (no islands)
+2. No cycles — exactly n-1 edges, and no loops
 
 Why n-1 edges?
 n=5 nodes → exactly 4 edges needed
@@ -44,9 +46,6 @@ Example 2 — edges = [[0,1],[1,2],[2,3],[1,3],[1,4]]
    \ /
     (cycle between 1-2-3)
 
-
-
-
  */
 
 import java.util.ArrayList;
@@ -69,7 +68,7 @@ public class GraphValidTree {
         System.out.println("Example 2 Output: " + validTree(n2, edges2)); // false
     }
 
-    public static boolean validTree(int n, int[][] edges) {
+    public static boolean  validTree(int n, int[][] edges) {
         // Build adjacency list
         adj = new ArrayList<>();
         for (int i = 0; i < n; i++) {
@@ -78,6 +77,12 @@ public class GraphValidTree {
         for (int[] edge : edges) {
             int a = edge[0];
             int b = edge[1];
+
+            /*
+            An undirected edge [0, 1] means:
+            You can travel from node 0 to node 1
+            You can also travel from node 1 to node 0
+             */
             adj.get(a).add(b);
             adj.get(b).add(a);
         }

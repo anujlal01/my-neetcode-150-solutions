@@ -147,6 +147,8 @@ int[] prev = new int[n + 1];int[] curr = new int[n + 1];
         int m = word1.length();
         int n = word2.length();
 
+        //m+1 = row    word1 will be vertical and word2 = horizontal
+        //n+1 = columns
         int[][] dp = new int[m + 1][n + 1];
 
         // Base cases

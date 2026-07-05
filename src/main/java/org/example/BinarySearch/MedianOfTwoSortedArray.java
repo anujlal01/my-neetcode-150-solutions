@@ -101,6 +101,90 @@ If not:
 If A[i-1] > B[j] → move left
 Else → move right
 
+Side-by-Side Summary
+            MergeTwo            PointerBinary               Search
+Time        O(m+n)              O(m+n)                      O(log(min(m,n)))
+Space       O(m+n)              O(1)                         O(1)
+
+
+
+walk through with example
+
+#iteration 1
+nums1 = [1, 2, 3, 4]    m = 4
+nums2 = [5, 6, 7, 8]    n = 4
+
+halfLen = (4 + 4 + 1) / 2 = 4
+
+lo = 0,  hi = 4
+
+i = (0 + 4) / 2 = 2
+j = 4 - 2 = 2
+
+nums1:  [1, 2, | 3, 4]
+              i=2
+nums2:  [5, 6, | 7, 8]
+              j=2
+
+A[i-1] = 2    A[i] = 3
+B[j-1] = 6    B[j] = 7
+
+Check: A[i-1] ≤ B[j]  →  2 ≤ 7  ✅
+Check: B[j-1] ≤ A[i]  →  6 ≤ 3  ❌
+
+B left side is too big.
+We took too few elements from nums1 into left.
+→ Move i RIGHT
+lo = i + 1 = 3
+
+#iteration 2
+i = (3 + 4) / 2 = 3
+j = 4 - 3 = 1
+
+nums1:  [1, 2, 3, | 4]
+                 i=3
+nums2:  [5, | 6, 7, 8]
+           j=1
+
+A[i-1] = 3    A[i] = 4
+B[j-1] = 5    B[j] = 6
+
+Check: A[i-1] ≤ B[j]  →  3 ≤ 6  ✅
+Check: B[j-1] ≤ A[i]  →  5 ≤ 4  ❌
+
+Still B left side too big.
+→ Move i RIGHT again
+lo = i + 1 = 4
+
+#iteration 3
+i = (4 + 4) / 2 = 4
+j = 4 - 4 = 0
+
+nums1:  [1, 2, 3, 4, |]
+                     i=4   (all of nums1 is on left)
+nums2:  [| 5, 6, 7, 8]
+         j=0              (none of nums2 is on left)
+
+A[i-1] = 4    A[i] = +∞  (i is at end, nothing on right)
+B[j-1] = -∞  (j is at start, nothing on left)
+B[j]   = 5
+
+Check: A[i-1] ≤ B[j]  →  4 ≤ 5   ✅
+Check: B[j-1] ≤ A[i]  →  -∞ ≤ +∞  ✅
+
+Valid partition!
+
+maxLeft  = max(A[i-1], B[j-1]) = max(4, -∞) = 4
+minRight = min(A[i],   B[j])   = min(+∞, 5) = 5
+
+total is even → median = (4 + 5) / 2 = 4.5  ✅
+
+
+
+
+
+
+
      */
 
     public double findMedianSortedArrays(int[] A, int[] B) {

@@ -57,8 +57,8 @@ you get the values in sorted ascending order.
 
      TWalkthrough for Example 2 (k = 3):
      Tree inorder sequence:   1 → 2 → 3 → 4 → 5 → 6
-     ↑   ↑   ↑
-     k=1 k=2 k=3  ← stop here, answer = 3
+                              ↑   ↑   ↑
+                             k=1 k=2 k=3  ← stop here, answer = 3
 
      Two shared variables explained:
      VariablePurposecountCounts how many nodes visited so far in inorderresultStores the answer the

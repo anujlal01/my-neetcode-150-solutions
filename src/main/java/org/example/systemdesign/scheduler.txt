@@ -1,0 +1,93 @@
+┌─────────────────────────────────────────────────────────────┐
+│                         JOB DATABASE                        │
+│  status=READY, schedule_time reached, dependencies met      │
+└─────────────────────────────────────────────────────────────┘
+                             │
+                             │ every 1 min
+                             ▼
+┌─────────────────────────────────────────────────────────────┐
+│                  JOB ACTIVATION SERVICE                     │
+│                                                             │
+│  1. Query eligible jobs                                     │
+│  2. Determine tenant                                        │
+│  3. Push into tenant queue                                  │
+└─────────────────────────────────────────────────────────────┘
+                             │
+         ┌───────────────────┼───────────────────┐
+         │                   │                   │
+         ▼                   ▼                   ▼
+┌────────────────┐ ┌────────────────┐ ┌────────────────┐
+│   Queue A      │ │   Queue B      │ │   Queue C      │
+│  Pending Jobs  │ │  Pending Jobs  │ │  Pending Jobs  │
+└────────────────┘ └────────────────┘ └────────────────┘
+         │                   │                   │
+         └───────────────────┼───────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────────┐
+│                  FAIR SCHEDULER SERVICE                     │
+│                                                             │
+│ Every 100-500 ms:                                           │
+│                                                             │
+│ 1. Read queue depths                                        │
+│ 2. Read cluster usage                                       │
+│ 3. Read running jobs per tenant                             │
+│ 4. Compute floor deficits                                   │
+│ 5. If tenant < min_share                                    │
+│       -> FLOOR PHASE                                        │
+│       -> serve most under-served tenant                     │
+│ 6. Else                                                     │
+│       -> BURST PHASE                                        │
+│       -> DRR / token fairness                               │
+│ 7. Check max_share caps                                     │
+│ 8. Select next job                                          │
+│ 9. Submit job to Spark                                      │
+└─────────────────────────────────────────────────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    SPARK CLUSTER                            │
+│                                                             │
+│     ┌─────────┐  ┌─────────┐  ┌─────────┐                  │
+│     │Worker 1 │  │Worker 2 │  │Worker N │                  │
+│     └─────────┘  └─────────┘  └─────────┘                  │
+│                                                             │
+│     Running Jobs:                                           │
+│       A1  A2  A3  A4                                        │
+│       B1                                                    │
+│       C1                                                    │
+└─────────────────────────────────────────────────────────────┘
+                             │
+                             │ metrics every few sec
+                             ▼
+┌─────────────────────────────────────────────────────────────┐
+│                RESOURCE ACCOUNTING SERVICE                  │
+│                                                             │
+│ Collect:                                                    │
+│   CPU usage per tenant                                      │
+│   Memory usage per tenant                                   │
+│   Running executors                                         │
+│   Running slots                                             │
+│   Active applications                                       │
+│                                                             │
+│ Produce:                                                    │
+│   usage[A]                                                  │
+│   usage[B]                                                  │
+│   usage[C]                                                  │
+└─────────────────────────────────────────────────────────────┘
+                             │
+                             │ feedback
+                             ▼
+┌─────────────────────────────────────────────────────────────┐
+│                  FAIR SCHEDULER SERVICE                     │
+│                                                             │
+│ Recompute:                                                  │
+│   floor deficit                                             │
+│   burst credits                                             │
+│   max-share violations                                      │
+│   next scheduling decision                                  │
+└─────────────────────────────────────────────────────────────┘
+
+non-preemptive
+When resources become available,
+under-served tenants get first claim.

@@ -3,7 +3,7 @@ package org.example.miscDSA;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-class SegmentTreeTest {
+class LruCacheTreeTest {
 
     @Test
     void test_rangeSum_fullRange() {

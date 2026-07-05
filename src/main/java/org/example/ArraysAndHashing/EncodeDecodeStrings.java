@@ -3,6 +3,32 @@ package org.example.ArraysAndHashing;
 
 import java.util.*;
 //encode and decode string which may have speccail characters
+/*
+You need to scheduler.txt an algorithm to encode a list of strings into a single string, and then decode that single string back into the original list of strings.
+You need to implement two functions:
+
+encode(List<String> strs) — takes a list of strings and converts it into one single string to be sent over a network or stored.
+decode(String s) — takes that single encoded string and reconstructs the original list of strings exactly.
+
+A few important details:
+
+The strings can contain any possible character including letters, digits, spaces, and special characters like #, /, : etc. — so you cannot simply use a delimiter like comma or space because those characters might appear inside the strings themselves.
+The encoded string must be losslessly decodable — you must get back the exact original list, including empty strings.
+You cannot use any serialization library — you have to scheduler.txt the encoding scheme yourself.
+
+Example:
+Input: ["hello", "world"]
+
+After encode: some single string (depends on your scheme)
+
+After decode: ["hello", "world"] — exactly the original list back.
+Input: ["we", "say", ":", "yes"]
+
+The tricky part here is the : — if you used : as a delimiter, decoding would break. Your scheme must handle this.
+Input: ["", "abc", ""]
+
+Must correctly handle empty strings — decoding should return exactly two empty strings and one "abc".
+ */
 
 public class EncodeDecodeStrings {
 /*Example Input
@@ -10,6 +36,10 @@ public class EncodeDecodeStrings {
 Encoding Step
 
 We use the rule:
+before each string, encode its length followed by a fixed separator (like #).
+So "hello" becomes "5#hello". Since
+you know exactly how many characters to read, special characters inside the string
+don't matter at all
 [length] + "#" + string
 
 Encode each:
