@@ -1,0 +1,142 @@
+LLD Summary — Offline Download Manager
+
+Problem: Design an offline download manager for a social media app. Support queuing, pause/resume, progress tracking, restart persistence, and UI notification on completion.
+
+# LLD Summary — Offline Download Manager (Distributed, Kafka-based)
+
+**Problem:** Design a download manager for a social media app supporting queuing, pause/resume, progress tracking, restart persistence, and completion notification — handled asynchronously across multiple worker nodes via a shared message queue (Kafka), not a single-process in-memory queue.
+
+---
+
+## 1. Architecture Overview
+
+```
+API layer → writes DownloadTask (status=PENDING) to shared DB
+          → publishes message to Kafka topic "download-tasks" (outbox pattern)
+
+Worker nodes (Kafka consumer group) → poll assigned partitions
+    → conditionally claim task in DB → download → checkpoint progress
+    → update DB → commit Kafka offset → publish to "download-events"
+```
+
+Kafka *is* the shared queue across nodes — there's no local in-memory priority queue. Each worker node runs its own bounded thread pool pulling from the partitions assigned to it.
+
+---
+
+## 2. API Interface
+
+Unchanged as a client-facing contract; only the backing dispatch mechanism changes.
+
+| Operation | Method & Path | Notes |
+|---|---|---|
+| Enqueue | `POST /downloads` | Writes DB row (`PENDING`) then publishes to Kafka — outbox pattern, not publish-then-write, to avoid orphaned messages on crash |
+| Pause | `PATCH /downloads/{taskId}/pause` | Async control signal, not synchronous — see §6 |
+| Resume | `PATCH /downloads/{taskId}/resume` | Republishes to `download-tasks`; worker resumes via stored byte offset + `Range` header |
+| Cancel | `DELETE /downloads/{taskId}` | Async control signal, eventual |
+| Retry | `POST /downloads/{taskId}/retry` | Only valid from `FAILED` (else `409`); republishes from DLQ or fresh message |
+| Get status | `GET /downloads/{taskId}` | Reads shared DB, not a local node |
+| List/filter | `GET /downloads?status=DOWNLOADING&limit=50` | Cursor-paginated |
+| Progress stream | `GET /downloads/{taskId}/events` (SSE/WebSocket) | Backed by `download-events` topic or DB polling, not raw REST polling |
+
+---
+
+## 3. Object / Data Model
+
+Same normalized shape as before — content vs. attempt — now living in a **shared** DB (Postgres/DynamoDB), not on-device SQLite, since multiple worker nodes need consistent state:
+
+```java
+class Media {
+    String mediaId;      // PK, natural key from backend
+    String url;
+    MediaType type;
+    long sizeBytes;
+    String mimeType;
+    String checksum;
+}
+
+class DownloadTask {
+    String taskId;          // PK, UUID
+    String mediaId;          // FK -> Media
+    String destPath;
+    long downloadedBytes;    // resume offset, checkpointed periodically by worker
+    DownloadStatus status;
+    int priority;
+    int retryCount;
+    String workerId;          // NEW — which node currently owns this task (null if unclaimed)
+    long claimedAt;            // NEW — for reaper timeout detection
+    long createdAt, updatedAt;
+}
+
+enum DownloadStatus { PENDING, DOWNLOADING, PAUSED, COMPLETED, FAILED, CANCELLED }
+
+class DownloadStatusEvent {   // append-only, observability
+    long id;
+    String taskId;
+    DownloadStatus status;
+    long timestamp;
+    String errorCode;
+}
+```
+
+**Indexes:** `Media.UNIQUE(mediaId)`; `DownloadTask.idx_status`, `idx_priority_createdAt`, and now `idx_claimedAt` (for the reaper to find stuck `DOWNLOADING` rows whose owning worker died).
+
+---
+
+## 4. Queue / Dispatch Design (the core change)
+
+- **Topic:** `download-tasks`, partition key = `taskId` hash — even spread, no ordering guarantee needed between independent downloads.
+- **Priority lanes:** separate topics (`download-tasks-high`, `-normal`) rather than reordering within a partition — Kafka has no native intra-partition priority.
+- **Idempotent claim (Kafka is at-least-once, redelivery will happen):**
+  ```sql
+  UPDATE download_tasks SET status='DOWNLOADING', worker_id=?, claimed_at=NOW()
+  WHERE task_id=? AND status='PENDING'
+  ```
+  Zero rows affected → already claimed or redelivered → skip silently.
+- **Manual offset commit** — worker commits its Kafka offset only *after* DB status update and file persisted, not on message receipt. Crash mid-download → message redelivers to another consumer; the conditional claim above prevents double-processing.
+- **Reaper process** — periodically scans `idx_claimedAt` for `DOWNLOADING` rows past a timeout with no progress update → resets to `PENDING`, re-publishes. Handles the case of a worker node dying without any redelivery trigger.
+- **DLQ:** after max backoff attempts, task moves to `download-tasks-dlq` instead of infinite requeue; manual `retry` API republishes from there.
+
+---
+
+## 5. Physical Storage
+
+- **Shared relational/NoSQL store** (Postgres or DynamoDB) replaces local SQLite — must be reachable by all worker nodes, not embedded per-device.
+- Partial file per task (`<taskId>.part`) — now potentially on a shared/networked volume or per-worker local disk depending on whether workers are stateless-and-interchangeable (favor shared blob storage, e.g. S3-backed, if any worker should be able to resume any task) or sticky (local disk, task always redelivered to the same node while healthy).
+- Progress checkpointed to DB at a throttled cadence (~5% or ~2s), not per-chunk — same reasoning as before, now more important since DB writes cross the network.
+- Checksum verified against `Media.checksum` before atomic rename to final destination.
+
+---
+
+## 6. Pause / Cancel — Async, Not Synchronous
+
+A worker mid-download on a remote node doesn't learn about a pause/cancel instantly. This is the key behavioral tradeoff to call out explicitly:
+- Worker polls its own task's `status` in DB every N bytes/seconds during streaming, or subscribes to a `download-control` topic keyed by `taskId`.
+- On seeing `PAUSED`/`CANCELLED`, worker aborts the stream and persists the current offset (for pause) or discards the `.part` file (for cancel).
+- Guarantee is **eventual**, bounded by the polling/check interval — not instant. State this tradeoff up front rather than implying synchronous control.
+
+---
+
+## 7. Failure & Retry
+
+- Retry only transient errors (timeout, connection reset, 5xx) with exponential backoff + jitter; terminal errors (4xx, checksum mismatch) go straight to `FAILED`, no auto-retry.
+- Checksum verified before rename; mismatch discards and restarts from zero.
+- Manual `retry` inspects last `DownloadStatusEvent.errorCode` to decide reuse-partial vs. reset-to-zero, same as before.
+- Reaper (§4) is the distributed-system-specific addition — replaces the single-process "scan on app restart" logic with continuous timeout-based recovery across nodes.
+
+---
+
+## 8. Notification / Listener Design
+
+- Worker publishes to `download-events` topic on terminal state (`COMPLETED`/`FAILED`) instead of firing an in-process `DownloadListener` directly.
+- A separate `NotificationService` (or the API/gateway layer holding client connections) subscribes to `download-events` and pushes to clients via SSE/WebSocket/push notification — decoupled from any single worker.
+- Debounce/batch bursts of completions into summary notifications where applicable.
+- Durability is the DB row + event log, not the notification itself — client can always reconcile via `GET /downloads?status=...` if a push is missed.
+
+---
+
+## 9. Scalability & Observability
+
+- Horizontal scaling: add worker nodes to the consumer group — Kafka rebalances partitions automatically. Concurrency per node still bounded by a local thread pool tied to that node's network/resource limits.
+- `DownloadStatusEvent` append-only log (now written by whichever worker owns the task) gives a cross-node queryable failure trail and rolls into metrics: success rate, retry rate by error type, avg throughput, worker-level health (is one node's failure rate spiking — possible bad node).
+- Typed `DownloadError` enum unchanged, now also useful for routing DLQ triage.
+- Partition count and consumer count together set the real concurrency ceiling — worth stating explicitly if asked to reason about scale (e.g. 32 partitions caps you at 32 concurrently-consuming instances regardless of thread pool size per instance).

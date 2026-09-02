@@ -1,0 +1,39 @@
+
+                           CLIENT
+                              |
+                              ▼
+                         Route 53  geo base routing or latency base routing.
+                         Resolve api.company.com to the appropriate endpoint ex uswest or us-east
+                           DNS
+                              |
+                              ▼
+                       API Gateway
+                ┌─────────────┴─────────────----------┐
+                │                                     │
+          Authentication                            Throttling
+          Authorization based on roles               API policies
+                │                                     │
+                └─────────────┬─────────────----------┘
+                              ▼
+                             ALB
+                    Path-based routing  ( route to specific servicies based or url path,
+                    HTTP/HTTPS routing, path-based routing, health checks, load balancing)
+                    /users        /orders       /payments
+                    1000 RPS       500 RPS         100 RPS
+                              |
+             ┌────────────────┼────────────────┐
+             ▼                ▼                ▼
+          /users           /orders          /payments
+             |                |                |
+             ▼                ▼                ▼
+        K8s Service      K8s Service      K8s Service
+        Stable endpoint for a group of pods and distribute traffic to pods
+             |                |                |
+          ┌──┼──┐          ┌──┼──┐          ┌──┼──┐
+          ▼  ▼  ▼          ▼  ▼  ▼          ▼  ▼  ▼
+         Pod Pod Pod      Pod Pod Pod      Pod Pod Pod
+
+
+
+         cloudwatch for pubishing metrics
+

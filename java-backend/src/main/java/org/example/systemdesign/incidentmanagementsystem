@@ -1,0 +1,132 @@
+* Status transition *
+OPEN
+  ↓
+ASSIGNED
+  ↓
+IN_PROGRESS
+  ↓
+RESOLVED
+  ↓
+CLOSED
+
+2.  domain model
+
+Incident
+ ├── id
+ ├── title
+ ├── description
+ ├── severity
+ ├── status
+ ├── category
+ ├── team
+ ├── assignee
+ ├── createdAt
+ ├── updatedAt
+ └── version
+
+Team
+ ├── id
+ ├── name
+ └── members
+
+User
+ ├── id
+ ├── name
+ └── role
+
+IncidentHistory
+ ├── incidentId
+ ├── action
+ ├── oldValue
+ ├── newValue
+ ├── changedBy
+ └── timestamp
+
+
+ API end point
+ POST   /incidents
+ GET    /incidents/{id}
+ PUT    /incidents/{id}
+ DELETE /incidents/{id}
+ GET    /incidents?status=OPEN&team=X
+
+
+ Define concurrency behavior: optimistic concurrency control with version check
+
+ event driven architecure
+ IncidentCreated
+ IncidentAssigned
+ IncidentUpdated
+ IncidentResolved
+ IncidentClosed
+ IncidentReopened
+
+ authentication and authorizations
+
+ DB dsign and indexing
+
+ soft delete and hard delete
+
+ HA and reliability
+
+ Database unavailable
+ Routing service unavailable
+ Kafka unavailable
+ ML service unavailable
+ External client unavailable
+ Notification service unavailable
+
+
+ audit and observability, log tracing
+
+ Scaling
+10K incidents/day?
+ 1M incidents/day?
+ 100K concurrent users?
+ 100 requests/sec?
+ 10K requests/sec?
+
+
+ Services:
+
+ IncidentService
+ RoutingService
+ AssignmentService
+ EscalationService
+ NotificationService
+ AuditService
+
+
+                 External Clients
+                       |
+                       v
+                ┌──────────────┐
+                │ API Gateway  │
+                │ Auth/Rate    │
+                │ Limiting     │
+                └──────┬───────┘
+                       |
+                       v
+                ┌──────────────┐
+                │   Incident   │
+                │   Service    │
+                └──────┬───────┘
+                       |
+             ┌─────────┴─────────┐
+             v                   v
+        ┌─────────┐        ┌──────────┐
+        │   DB    │        │  Outbox  │
+        └─────────┘        └────┬─────┘
+                                |
+                                v
+                              Kafka
+                                |
+          ┌─────────────────────┼───────────────────┐
+          v                     v                   v
+     Routing Service     Notification Service   Audit Service
+          |                     |
+          v                     v
+      Team/Users          External Clients
+
+
+

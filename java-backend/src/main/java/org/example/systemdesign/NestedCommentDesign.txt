@@ -1,0 +1,82 @@
+Key design decisions to state in an interview
+
+I'd explicitly call these out:
+
+Area	    Decision
+Data model	Flat comments + parentId
+Hierarchy	Derived from parent-child relationship
+UI	        Recursive component
+Loading	    Lazy-load replies
+Pagination	Cursor-based
+Depth	    Maximum nesting depth
+Large threads	Virtualization
+Server state	Query/cache layer
+Delete	    Prefer soft delete
+DB	Index (postId, parentId, createdAt)
+Caching	Cache hot threads/counts selectively
+
+
+DB design
+Instead, store comments as a flat structure:
+
+Comment
+--------------------------------
+id
+parentId
+postId
+authorId
+text
+createdAt
+updatedAt
+status
+
+For example:
+
+id   parentId   text
+--------------------------------
+1    null       "Comment A"
+2    1          "Reply A1"
+3    1          "Reply A2"
+4    2          "Reply A1.1"
+5    2          "Reply A1.2"
+6    null       "Comment B"
+
+The hierarchy is derived from:
+
+parentId
+
+indexing
+(postId, parentId, createdAt)
+
+
+
+api
+post comment
+retrieve all comments for post
+retrive reply for a comment
+
+post reply to comment
+soft delete of post
+sodt delete of a reply
+Soft delete comment
+
+
+persistent model
+// Persistence/API model
+class Comment {
+    Long id;
+    Long postId;
+    Long parentId;
+    Long authorId;
+    String text;
+    Instant createdAt;
+}
+
+// Response/tree model
+class CommentNode {
+    Long id;
+    Long parentId;
+    String text;
+
+    List<CommentNode> children = new ArrayList<>();
+}

@@ -1,0 +1,97 @@
+Functional: post tweet, follow/unfollow, home timeline (reverse-chron, no ranking for v1), user timeline.
+Scale: 300M DAU, 600k reads/sec, 6k writes/sec, avg 200 followers/user, tweet = ~2KB.
+Non-functional: availability > consistency for reads (stale timeline for a few seconds is fine), low read
+latency (p99 < 200ms), durability on writes.
+
+Capacity
+Writes: 6k/sec × 2KB ≈ 12MB/sec ≈ 1TB/day raw tweet data.
+Reads: 600k/sec — 100:1 read:write confirms this is a caching problem, not a DB-scaling problem.
+Fanout: with avg 200 followers, 6k writes/sec → 1.2M fanout writes/sec if everyone got pushed.
+That's the number that forces the push/pull split — push alone doesn't scale past a follower-count threshold.
+
+
+APIs
+POST /tweets — Create a tweet; durably store it and asynchronously trigger fanout.
+POST /follow/{userId} — Follow a user.
+DELETE /follow/{userId} — Unfollow a user.
+GET /home — Return the user's home timeline.
+GET /users/{userId}/tweets — Return a user's own tweets in reverse chronological order.
+2. Database tables
+Tweet
+
+Stores the actual tweet.
+
+PK: tweet_id
+Indexes: (user_id, created_at DESC) for user timeline; possibly (created_at) for recent-tweet access.
+Follow
+
+Stores follower → followee relationships.
+
+PK: (follower_id, followee_id)
+Index: (follower_id, followee_id) to find whom a user follows.
+Index: (followee_id, follower_id) to find followers for fanout.
+HomeTimeline
+
+Stores tweet IDs, not the full tweet.
+
+PK: (user_id, created_at, tweet_id) or equivalent ordered key.
+Used for users handled through fanout-on-write.
+Keep only a bounded number of recent entries.
+CelebrityFollow (optional derived table/cache)
+
+Stores which high-follower/pull-based accounts each user follows.
+
+PK: user_id
+Value: list/set of celebrity user IDs.
+Avoids repeatedly filtering the entire Follow table.
+3. Cache purpose
+
+Use cache for low-latency reads and reducing DB load:
+
+Timeline cache: userId → recent tweet IDs
+Tweet cache: tweetId → actual tweet object
+Celebrity-follow cache: userId → celebrity IDs
+
+The timeline cache can have a short TTL because a few seconds of staleness is acceptable.
+
+4. Read and merge mechanism
+GET /home
+   |
+   +--> Timeline Cache/DB
+   |       |
+   |       +--> tweet IDs from normal users
+   |
+   +--> Celebrity Follow List
+           |
+           +--> recent tweets from those celebrities
+
+             ↓
+       Merge by timestamp
+             ↓
+       Fetch tweet objects
+       from Tweet Cache/DB
+             ↓
+          Response
+
+So the key idea is:
+
+Push users → HomeTimeline → read their tweet IDs
+
+Celebrity/pull users → fetch their recent tweets at read time
+
+Merge both by timestamp → fetch tweet content → return.
+
+
+Database Design
+Database Tables
+Table	Database	PK / Partition Key	SK / Sort Key	Index	Purpose
+User	Cassandra	user_id	—	—	User profile
+Tweet	Cassandra	tweet_id	—	user_id + created_at	Tweet content
+UserTweets	Cassandra	user_id	created_at + tweet_id	—	User's tweets
+Following	Cassandra	follower_id	followee_id	—	Users being followed
+Followers	Cassandra	followee_id	follower_id	—	User's followers
+HomeTimeline	Cassandra	user_id	created_at + tweet_id	—	Fanout-on-write timeline
+TweetReplies	Cassandra	tweet_id	parent_reply_id + created_at + reply_id	parent_reply_id	Reply hierarchy
+TweetReactions	Cassandra	tweet_id	user_id	—	Likes/dislikes
+UserReactions	Cassandra	user_id	created_at + tweet_id	—	User's reactions
+CelebrityFollows	Cassandra	user_id	celebrity_id	—	Pull-based follows

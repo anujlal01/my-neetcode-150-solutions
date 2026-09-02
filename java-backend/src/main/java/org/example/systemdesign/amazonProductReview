@@ -1,0 +1,104 @@
+System: Amazon Product Review System
+
+Scale
+
+300M products, 500M active reviewers, 50M reviews/day
+Review writes: ~580/sec baseline, ~3000/sec peak (Prime Day)
+Review reads: 10:1 read:write ratio → ~5800/sec reads
+Avg review size: ~500 bytes (text + metadata)
+New data: ~25GB/day
+
+** Functional Requirements **
+
+Users submit text review + star rating (1–5) for purchased products
+Products display aggregated average rating + total review count
+Reviews searchable by keyword, rating filter, recency
+Helpful/unhelpful voting on reviews
+Verified purchase badge on eligible reviews
+
+** Non-Functional Requirements **
+
+Review submission: <500ms p99
+Product rating display: <100ms p99 (cached)
+Review search: <300ms p99
+Reviews must pass spam/abuse filter before being shown
+
+
+** Open discussion points to address in design **
+
+Real-time accurate aggregate ratings without full recompute per write
+Spam detection pipeline: sync vs async
+Verified purchase enforcement at scale
+Keyword search indexing strategy across 50M reviews/day
+Preventing review bombing (coordinated fake reviews)
+Helpful-vote ranking impact on review ordering
+Caching strategy + invalidation for product ratings
+
+
+design
+
+***API end point ***
+API Layer
+POST /reviews — submit review (text, rating, productId, userId)
+GET /products/{id}/rating — cached aggregate (avg + count)
+GET /products/{id}/reviews?sort=recency|helpful&rating=&q= — paginated, filterable
+POST /reviews/{id}/vote — helpful/unhelpful
+
+
+High-Level Design
+1. API Layer
+POST /reviews — submit review (text, rating, productId, userId)
+GET /products/{id}/rating — cached aggregate (avg + count)
+GET /products/{id}/reviews?sort=recency|helpful&rating=&q= — paginated, filterable
+POST /reviews/{id}/vote — helpful/unhelpful
+
+Sits behind an API Gateway with rate limiting per user (defends against review bombing at the edge).
+
+2. Write Path
+Client → API Gateway → Review Service
+                             │
+                    ┌────────┼─────────┐
+                    ▼        ▼         ▼
+              Verified-   Spam/Abuse  Write to
+              Purchase     Filter     Review DB
+              Check      (async, via  (status=PENDING)
+              (sync,      Kafka)
+              fast lookup)
+Verified purchase check: synchronous, single lookup against Order Service (or a denormalized user_id + product_id → purchased index) — cheap and fast enough to stay under the 500ms budget.
+Review persisted immediately with status PENDING, so the write path itself stays fast (<500ms) and doesn't block on spam scoring.
+Spam/abuse filtering runs asynchronously: the write emits an event to a Kafka topic (review-submitted); a spam-scoring service (ML model + velocity/heuristic rules) consumes it, flips status to APPROVED or REJECTED. Only APPROVED reviews are shown — this satisfies "must pass filter before display" without slowing down submission.
+3. Storage
+Review DB: a wide-column / document store (e.g., Cassandra/DynamoDB) partitioned by product_id, sorted by created_at or review_id — matches the read pattern (fetch reviews for a product, sorted by recency) and scales writes horizontally at 3000/sec peak.
+Rating aggregates: NOT recomputed from scratch. Maintain a running counter per product:
+sum_ratings, count_ratings stored in a fast KV store (Redis or DynamoDB), incremented atomically on each new APPROVED review (INCR sum, INCR count), and decremented/adjusted on rejection or edit.
+avg = sum / count computed on read — O(1), no scan needed.
+This is the answer to discussion prompt #1: incremental aggregation, not batch recompute.
+4. Read Path / Caching
+Product rating (avg, count) is the hottest read (<100ms p99) → cached in Redis with key rating:{productId}, TTL + write-through invalidation: whenever the atomic counters update, the cache entry is refreshed (or invalidated and lazily repopulated on next read).
+Given 300M products but a Zipfian access pattern (a small % of products get most traffic), an LRU cache with a large working set covers the hot path well; cold products fall back to the KV store directly.
+5. Search
+Reviews indexed into Elasticsearch/OpenSearch, populated asynchronously off the same Kafka stream used for spam filtering (once a review is APPROVED, index it).
+Index fields: product_id, rating, text (full-text analyzed), created_at, helpful_votes.
+Supports keyword + rating filter + recency sort natively; helpful-vote sort uses a separate field updated as votes come in (see below).
+300ms p99 budget is generous for ES at this scale as long as shards are partitioned well (e.g., by product_id hash) and hot products' review sets aren't gigantic outliers.
+6. Voting (Helpful/Unhelpful)
+Vote counts stored similarly to ratings — atomic counters in the KV layer, async-synced into the search index periodically (e.g., every few seconds via a batch updater) rather than on every single vote, since exact real-time helpful-vote ranking isn't as latency-critical as rating display.
+One-vote-per-user-per-review enforced via a dedup key (user_id + review_id) with a short-lived write-once check.
+7. Anti-abuse / Review Bombing
+Per-user and per-IP rate limiting at the gateway.
+Velocity-based detection in the async spam pipeline: spike in reviews for one product in a short window, especially from low-account-age or unverified-purchase users, triggers a review-bombing flag → hold reviews for manual/secondary review instead of auto-approving.
+Verified-purchase weighting: unverified reviews can be down-ranked or held to stricter spam thresholds.
+8. Data Flow Summary
+Write:  Client → Gateway → Review Service → Review DB (PENDING)
+                                    │
+                                    └→ Kafka(review-submitted)
+                                           │
+                              ┌────────────┼─────────────┐
+                              ▼            ▼              ▼
+                        Spam Filter   Rating Counter   Search Indexer
+                        (approve/     (atomic incr,    (ES, async)
+                        reject)       cache invalidate)
+
+Read:   Client → Gateway → Cache (rating) / ES (search) / Review DB (paginated list)
+
+This covers all the discussion prompts structurally — want me to go deeper into any one piece (e.g., the spam-filter architecture, or the aggregate-rating consistency model under concurrent writes)?
